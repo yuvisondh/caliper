@@ -18,7 +18,8 @@ add_library(caliper_core
   src/source.cpp
   src/token.cpp
   src/types.cpp
-  src/version.cpp)
+  src/version.cpp
+  src/wgsl.cpp)
 target_include_directories(caliper_core PUBLIC src)
 target_compile_definitions(caliper_core PRIVATE CALIPER_VERSION="${PROJECT_VERSION}")
 target_compile_options(caliper_core PRIVATE -Wall -Wextra -Wpedantic)
@@ -59,7 +60,8 @@ else()
       tests/ir_test.cpp
       tests/lexer_test.cpp
       tests/parser_test.cpp
-      tests/version_test.cpp)
+      tests/version_test.cpp
+      tests/wgsl_test.cpp)
     target_link_libraries(caliper_tests PRIVATE caliper_core Catch2::Catch2WithMain)
     target_compile_definitions(caliper_tests PRIVATE
       CALIPER_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden"
