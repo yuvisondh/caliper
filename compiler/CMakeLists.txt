@@ -10,6 +10,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_library(caliper_core
   src/ast.cpp
   src/diagnostic.cpp
+  src/ir.cpp
   src/lexer.cpp
   src/parser.cpp
   src/source.cpp
@@ -51,6 +52,7 @@ else()
     add_executable(caliper_tests
       tests/diagnostic_test.cpp
       tests/golden_test.cpp
+      tests/ir_test.cpp
       tests/lexer_test.cpp
       tests/parser_test.cpp
       tests/version_test.cpp)
