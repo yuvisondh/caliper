@@ -16,7 +16,11 @@ TEST_CASE("each node becomes one statement") {
   Graph graph;
   const NodeId x = graph.x();
   const NodeId squared = graph.binary(Op::Multiply, x, x);
-  const NodeId root = graph.binary(Op::Subtract, graph.unary(Op::Sqrt, squared), graph.constant(10));
+  // Separate statements: the order in which a call's arguments are evaluated is up to
+  // the compiler, and node ids follow creation order.
+  const NodeId length = graph.unary(Op::Sqrt, squared);
+  const NodeId radius = graph.constant(10);
+  const NodeId root = graph.binary(Op::Subtract, length, radius);
 
   CHECK(emit_wgsl(graph, root) ==
         "fn caliper_sdf(p: vec3f) -> f32 {\n"
