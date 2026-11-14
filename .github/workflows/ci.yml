@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  native:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: compiler
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ninja
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then brew install ninja; else sudo apt-get update && sudo apt-get install -y ninja-build; fi
+      - run: cmake --preset native-asan
+      - run: cmake --build --preset native-asan
+      - run: ctest --preset native-asan
+      - run: ./build/native-asan/caliper --version
+
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: emcmake cmake --preset wasm-release
+        working-directory: compiler
+      - run: cmake --build --preset wasm-release
+        working-directory: compiler
+      - name: Load the module in Node
+        run: node -e "import('./packages/compiler-wasm/dist/caliper.mjs').then(m => m.default()).then(c => console.log('caliper', c.version()))"
