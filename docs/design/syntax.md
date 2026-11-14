@@ -30,7 +30,7 @@ export tube(radius: 20mm, height: 60mm, wall: wall) - drain
 | `Angle` | `45deg`, `0.5rad` | Stored as radians |
 | `Bool` | `true`, `false` | |
 | `Shape` | from primitives | A 3D solid |
-| `Profile` | from 2D primitives | A 2D outline that can be extruded |
+| `Profile` | from outlines | A flat outline that can be extruded or revolved |
 
 Arithmetic follows units: `Length * Length` is an area, `Length / Length` is a `Number`, and
 `Length + Angle` is a compile error. `sin`, `cos` and `tan` take an `Angle` and return a `Number`.
@@ -44,19 +44,48 @@ Arithmetic follows units: `Length * Length` is an area, `Length / Length` is a `
 
 ## Shapes
 
-- Primitives: `sphere(radius:)`, `box(x:, y:, z:)`, `cylinder(radius:, height:)`. Arguments are
-  always named.
-- Placement: a sphere is centred on the origin. A box and a cylinder are centred in x and y and sit
-  on the plane z = 0, the way a part sits on a print bed.
+Arguments are always named. `round` is optional and rounds the edges without changing the
+overall size.
+
+| Solid | Placement |
+|---|---|
+| `sphere(radius:)` | Centred on the origin |
+| `box(x:, y:, z:, round:)` | Centred in x and y, sitting on z = 0 |
+| `cylinder(radius:, height:, round:)` | Standing on z = 0 along the z axis |
+| `cone(radius:, height:, top:)` | Standing on z = 0; `top` gives it a flat top of that radius |
+| `torus(ring:, tube:)` | Lying flat, centred on the origin |
+
+Solids sit on z = 0 the way a part sits on a print bed.
+
 - Combining: `a + b` (union), `a - b` (difference), `a & b` (intersection), `union(a, b, c)`.
 - Smooth combining: `a.blend(b, radius: 2mm)`.
-- Transforms are methods: `.move(x:, y:, z:)`, `.rotate(x:, y:, z:)`, `.scale(by:)`. Rotations given
-  together apply in x, y, z order.
+- Placing: `.move(x:, y:, z:)`, `.rotate(x:, y:, z:)`, `.scale(by:)`. Rotations given together
+  apply in x, y, z order.
+- Reshaping: `.offset(by:)` grows or shrinks a shape; `.shell(thickness:)` hollows it into a skin.
+- Symmetry: `.mirror_x()`, `.mirror_y()`, `.mirror_z()` copy the positive side of a shape onto
+  the negative side.
 - Repetition: `union(for i in a..b => expr)`. The range uses whole numbers. If it depends on a
   `param`, changing that param recompiles the program.
 
-Planned, not yet implemented: `cone` and `torus`; 2D profiles (`circle`, `rect`, `polygon`) with
-`.extrude(height:)` and `.revolve(angle:)`; `.mirror`; math functions such as `sin` and `sqrt`.
+## Outlines
+
+A `Profile` is a flat outline. It becomes a solid when given depth.
+
+- `circle(radius:)`, `rect(x:, y:, round:)`, `polygon(sides:, radius:)`. All are centred on the
+  origin; a polygon has one corner on the +x axis.
+- Outlines combine with `+`, `-`, `&` and `.blend`, and support `.move(x:, y:)`, `.rotate(by:)`
+  and `.offset(by:)`.
+- `.extrude(height:)` pulls an outline up from z = 0.
+- `.revolve()` spins an outline around the z axis. The outline's x is distance from the axis and
+  its y is height.
+
+## Math
+
+`sin` and `cos` take an `Angle` and return a `Number`. `sqrt` halves the dimension, so the square
+root of an `Area` is a `Length`. `abs`, `min` and `max` keep the dimension of their arguments.
+
+Planned, not yet implemented: partial revolves, arbitrary polygons from points, twisting and
+bending.
 
 ## Control flow
 

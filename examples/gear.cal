@@ -1,0 +1,16 @@
+// A spur gear: a disc with teeth around its rim, a raised hub and a hexagonal bore.
+param teeth = 16 in 8..32
+param thickness = 8mm in 3mm..20mm
+
+let pitch = 30mm
+let tooth = box(x: 7mm, y: 4mm, z: thickness, round: 1mm).move(x: pitch)
+let ring = union(for i in 0..teeth => tooth.rotate(z: i * 360deg / teeth))
+
+let disc = cylinder(radius: pitch, height: thickness)
+let hub = cylinder(radius: 10mm, height: thickness + 4mm, round: 1mm)
+let bore = polygon(sides: 6, radius: 5mm).extrude(height: thickness + 4mm)
+
+let window = cylinder(radius: 5mm, height: thickness).move(x: 19mm)
+let windows = union(for i in 0..5 => window.rotate(z: i * 72deg))
+
+export disc.blend(ring, radius: 1mm) + hub - bore - windows

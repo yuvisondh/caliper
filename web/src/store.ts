@@ -1,11 +1,15 @@
 import { create } from 'zustand'
 import { compile, type Diagnostic, type Parameter } from '@/compiler/client'
+import bracket from '../../examples/bracket.cal?raw'
 import cup from '../../examples/cup.cal?raw'
-import roundedBlock from '../../examples/rounded_block.cal?raw'
+import gear from '../../examples/gear.cal?raw'
+import vase from '../../examples/vase.cal?raw'
 
 export const examples = [
+  { name: 'Gear', source: gear },
+  { name: 'Vase', source: vase },
+  { name: 'Bracket', source: bracket },
   { name: 'Cup', source: cup },
-  { name: 'Rounded block', source: roundedBlock },
 ]
 
 const COMPILE_DELAY_MS = 150

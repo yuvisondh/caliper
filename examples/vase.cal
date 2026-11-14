@@ -1,0 +1,11 @@
+// A vase: an outline spun around the vertical axis, hollowed, then opened at the top.
+// In an outline that will be revolved, x is distance from the axis and y is height.
+param belly = 28mm in 18mm..40mm
+param wall = 2mm in 1mm..4mm
+
+let body = circle(radius: belly).move(y: belly - 4mm)
+let neck = rect(x: 30mm, y: 50mm, round: 6mm).move(y: 70mm)
+let outline = body.blend(neck, radius: 12mm) & rect(x: 200mm, y: 90mm).move(y: 45mm)
+
+let opening = cylinder(radius: 80mm, height: 88mm)
+export outline.revolve().shell(thickness: wall) & opening
