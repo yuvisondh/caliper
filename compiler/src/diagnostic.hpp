@@ -20,4 +20,9 @@ struct Diagnostic {
 // Serialises diagnostics to the JSON format shared by the CLI, the editor and tests.
 std::string to_json(const std::vector<Diagnostic>& diagnostics, std::string_view source);
 
+// Formats one diagnostic for a terminal: the message, the offending source line with
+// the span underlined, and the help text if there is any.
+std::string render(const Diagnostic& diagnostic, std::string_view source,
+                   std::string_view filename);
+
 }  // namespace caliper

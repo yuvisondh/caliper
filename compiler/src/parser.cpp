@@ -91,9 +91,18 @@ class Parser {
     while (check(TokenKind::Newline)) advance();
   }
 
+  static bool starts_declaration(TokenKind kind) {
+    return kind == TokenKind::KwLet || kind == TokenKind::KwParam || kind == TokenKind::KwFn ||
+           kind == TokenKind::KwExport;
+  }
+
   // --- Errors ---------------------------------------------------------------
 
   void report(std::string code, std::string message, Span span, std::string help = {}) {
+    // A second error at the same place is a consequence of the first, not new information.
+    if (!result_.diagnostics.empty() && result_.diagnostics.back().span.begin == span.begin) {
+      return;
+    }
     result_.diagnostics.push_back(
         Diagnostic{std::move(code), std::move(message), span, std::move(help)});
   }
@@ -124,7 +133,9 @@ class Parser {
       return;
     }
     report_expected("the end of the line");
-    synchronize();
+    // An unclosed '(' swallows the newline, leaving the cursor on the next statement.
+    // Keep that statement rather than discarding it.
+    if (!starts_declaration(peek().kind)) synchronize();
   }
 
   // Guards recursion depth. Every recursive path through the grammar calls this.
@@ -385,9 +396,12 @@ class Parser {
     const ExprId condition = expression();
     const ExprId then_branch = branch();
     ExprId else_branch;
-    if (!expect(TokenKind::KwElse)) {
+    if (!check(TokenKind::KwElse)) {
+      report("E0104", "expected 'else', found " + std::string{describe(peek().kind)}, peek().span,
+             "an 'if' produces a value, so it always needs an 'else' branch");
       else_branch = error_expr();
     } else {
+      advance();
       else_branch = check(TokenKind::KwIf) ? if_expression() : branch();
     }
     --depth_;

@@ -50,10 +50,14 @@ else()
 
     add_executable(caliper_tests
       tests/diagnostic_test.cpp
+      tests/golden_test.cpp
       tests/lexer_test.cpp
       tests/parser_test.cpp
       tests/version_test.cpp)
     target_link_libraries(caliper_tests PRIVATE caliper_core Catch2::Catch2WithMain)
+    target_compile_definitions(caliper_tests PRIVATE
+      CALIPER_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden"
+      CALIPER_EXAMPLES_DIR="${CMAKE_SOURCE_DIR}/../examples")
 
     list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
     include(Catch)

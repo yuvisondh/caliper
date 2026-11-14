@@ -1,0 +1,13 @@
+error[E0001]: unexpected character '#'
+ --> unexpected_character.cal:1:11
+  |
+1 | let a = 1 # 2
+  |           ^
+
+error[E0100]: expected the end of the line, found a number
+ --> unexpected_character.cal:1:13
+  |
+1 | let a = 1 # 2
+  |             ^
+
+(let a 1)

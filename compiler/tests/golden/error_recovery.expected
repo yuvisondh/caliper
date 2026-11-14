@@ -1,0 +1,14 @@
+error[E0100]: expected a name, found '='
+ --> error_recovery.cal:1:5
+  |
+1 | let = 1
+  |     ^
+
+error[E0100]: expected a name, found a number
+ --> error_recovery.cal:3:5
+  |
+3 | let 3
+  |     ^
+
+(let b 2)
+(let d 4)

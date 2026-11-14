@@ -1,0 +1,7 @@
+// A block with a sphere blended into its top face.
+param blend = 3mm in 0mm..8mm
+
+let base = box(x: 40mm, y: 30mm, z: 10mm)
+let dome = sphere(radius: 12mm).move(z: 10mm)
+
+export base.blend(dome, radius: blend)

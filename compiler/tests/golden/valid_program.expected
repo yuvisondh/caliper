@@ -1,0 +1,3 @@
+(let wall 2mm)
+(let inner (- 20mm wall))
+(export (call sphere radius:inner))

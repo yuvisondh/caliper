@@ -1,0 +1,2 @@
+fn f(s: Shape) -> Shape {
+  let t = s

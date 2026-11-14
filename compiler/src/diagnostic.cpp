@@ -1,5 +1,6 @@
 #include "diagnostic.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 
@@ -67,6 +68,41 @@ std::string to_json(const std::vector<Diagnostic>& diagnostics, std::string_view
     out += '}';
   }
   out += "]}";
+  return out;
+}
+
+std::string render(const Diagnostic& diagnostic, std::string_view source,
+                   std::string_view filename) {
+  const std::uint32_t begin = diagnostic.span.begin;
+  const LineColumn position = line_column(source, begin);
+
+  // The line containing the start of the span. A span that starts on a newline
+  // belongs to the line that newline ends.
+  const std::size_t previous_newline = begin == 0 ? std::string_view::npos
+                                                  : source.rfind('\n', begin - 1);
+  const std::size_t line_begin =
+      previous_newline == std::string_view::npos ? 0 : previous_newline + 1;
+  const std::size_t next_newline = source.find('\n', begin);
+  const std::size_t line_end =
+      next_newline == std::string_view::npos ? source.size() : next_newline;
+  const std::string_view line = source.substr(line_begin, line_end - line_begin);
+
+  const std::size_t underline_end = std::min<std::size_t>(diagnostic.span.end, line_end);
+  const std::size_t underline_length = underline_end > begin ? underline_end - begin : 1;
+
+  const std::string line_number = std::to_string(position.line);
+  const std::string gutter(line_number.size(), ' ');
+
+  std::string out = "error[" + diagnostic.code + "]: " + diagnostic.message + "\n";
+  out += gutter + "--> " + std::string{filename} + ":" + line_number + ":" +
+         std::to_string(position.column) + "\n";
+  out += gutter + " |\n";
+  out += line_number + " | " + std::string{line} + "\n";
+  out += gutter + " | ";
+  // Tabs are copied so the underline lines up however wide the terminal draws them.
+  for (const char c : line.substr(0, begin - line_begin)) out += c == '\t' ? '\t' : ' ';
+  out += std::string(underline_length, '^') + "\n";
+  if (!diagnostic.help.empty()) out += gutter + " = help: " + diagnostic.help + "\n";
   return out;
 }
 

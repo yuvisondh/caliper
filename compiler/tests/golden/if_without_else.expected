@@ -1,0 +1,8 @@
+error[E0104]: expected 'else', found the end of the line
+ --> if_without_else.cal:1:19
+  |
+1 | let a = if b { 1 }
+  |                   ^
+  = help: an 'if' produces a value, so it always needs an 'else' branch
+
+(let a (if b (block 1) <error>))

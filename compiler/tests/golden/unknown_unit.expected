@@ -1,0 +1,9 @@
+error[E0002]: unknown unit 'furlongs'
+ --> unknown_unit.cal:1:14
+  |
+1 | let width = 5furlongs
+  |              ^^^^^^^^
+  = help: known units are mm, cm, m, in, deg and rad
+
+(let width 5)
+(let height 2mm)

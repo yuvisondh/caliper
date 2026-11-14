@@ -1,0 +1,7 @@
+error[E0100]: expected the end of the line, found a number
+ --> trailing_tokens.cal:1:11
+  |
+1 | let a = 1 2
+  |           ^
+
+(let a 1)

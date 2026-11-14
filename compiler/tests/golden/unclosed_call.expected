@@ -1,0 +1,8 @@
+error[E0100]: expected ')', found 'let'
+ --> unclosed_call.cal:2:1
+  |
+2 | let b = 2
+  | ^^^
+
+(let a (call sphere radius:1mm))
+(let b 2)
