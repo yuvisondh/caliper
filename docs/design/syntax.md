@@ -44,29 +44,35 @@ Arithmetic follows units: `Length * Length` is an area, `Length / Length` is a `
 
 ## Shapes
 
-- Primitives: `sphere`, `box`, `cylinder`, `cone`, `torus`. Arguments are always named.
-- Profiles: `circle`, `rect`, `polygon`, turned into shapes with `.extrude(height:)` or `.revolve(angle:)`.
-- Combining: `a + b` (union), `a - b` (difference), `a & b` (intersection).
+- Primitives: `sphere(radius:)`, `box(x:, y:, z:)`, `cylinder(radius:, height:)`. Arguments are
+  always named.
+- Placement: a sphere is centred on the origin. A box and a cylinder are centred in x and y and sit
+  on the plane z = 0, the way a part sits on a print bed.
+- Combining: `a + b` (union), `a - b` (difference), `a & b` (intersection), `union(a, b, c)`.
 - Smooth combining: `a.blend(b, radius: 2mm)`.
-- Transforms are methods: `.move(x:, y:, z:)`, `.rotate(x:, y:, z:)`, `.scale(by:)`, `.mirror(x)`.
-- Repetition: `union(for i in a..b => expr)`. The range must be known at compile time.
+- Transforms are methods: `.move(x:, y:, z:)`, `.rotate(x:, y:, z:)`, `.scale(by:)`. Rotations given
+  together apply in x, y, z order.
+- Repetition: `union(for i in a..b => expr)`. The range uses whole numbers. If it depends on a
+  `param`, changing that param recompiles the program.
+
+Planned, not yet implemented: `cone` and `torus`; 2D profiles (`circle`, `rect`, `polygon`) with
+`.extrude(height:)` and `.revolve(angle:)`; `.mirror`; math functions such as `sin` and `sqrt`.
 
 ## Control flow
 
-`if cond { a } else { b }` is an expression. There are no loops with mutable state and no recursion;
-both restrictions come from the GPU shader target.
+`if cond { a } else { b }` is an expression. The condition is decided while compiling, so it may
+depend on a `param` but not on a position in space. There are no loops with mutable state and no
+recursion; both restrictions come from the GPU shader target.
 
 ## What an error looks like
 
 ```
 error[E0201]: cannot add Length and Angle
-  --> cup.cal:4:28
-   |
- 4 |   cylinder(radius: 20mm + 45deg, height: 60mm)
-   |                    ----   ^^^^^ this is an Angle
-   |                    |
-   |                    this is a Length
-   = help: lengths can only be added to lengths
+ --> cup.cal:4:20
+  |
+4 |   cylinder(radius: 20mm + 45deg, height: 60mm)
+  |                    ^^^^^^^^^^^^
+  = help: both sides must measure the same kind of thing
 ```
 
 ## Decisions
