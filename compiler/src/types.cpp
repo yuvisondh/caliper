@@ -33,6 +33,8 @@ std::string name(const Type& type) {
       return "Bool";
     case Type::Kind::Shape:
       return "Shape";
+    case Type::Kind::Profile:
+      return "Profile";
     case Type::Kind::Scalar:
       return name(type.dimension);
   }
@@ -47,6 +49,7 @@ std::optional<Type> type_named(std::string_view name) {
   if (name == "Volume") return Type{Type::Kind::Scalar, Dimension{3, 0}};
   if (name == "Bool") return kBoolType;
   if (name == "Shape") return kShapeType;
+  if (name == "Profile") return kProfileType;
   return std::nullopt;
 }
 

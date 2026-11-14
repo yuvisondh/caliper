@@ -23,7 +23,7 @@ inline constexpr Dimension kLength{1, 0};
 inline constexpr Dimension kAngle{0, 1};
 
 struct Type {
-  enum class Kind { Scalar, Bool, Shape };
+  enum class Kind { Scalar, Bool, Shape, Profile };
 
   Kind kind = Kind::Scalar;
   Dimension dimension;  // Scalar only
@@ -36,6 +36,7 @@ inline constexpr Type kLengthType{Type::Kind::Scalar, kLength};
 inline constexpr Type kAngleType{Type::Kind::Scalar, kAngle};
 inline constexpr Type kBoolType{Type::Kind::Bool, {}};
 inline constexpr Type kShapeType{Type::Kind::Shape, {}};
+inline constexpr Type kProfileType{Type::Kind::Profile, {}};
 
 // The name used in source code and error messages, e.g. "Length" or "Shape".
 std::string name(const Type& type);

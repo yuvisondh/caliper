@@ -25,7 +25,7 @@ struct Scalar {
 // from it stays silent, so one mistake produces one message.
 struct Poison {};
 
-using Value = std::variant<Poison, Scalar, bool, Shape>;
+using Value = std::variant<Poison, Scalar, bool, Shape, Profile>;
 
 bool is_poison(const Value& value) { return std::holds_alternative<Poison>(value); }
 
@@ -34,10 +34,26 @@ Type type_of(const Value& value) {
     return Type{Type::Kind::Scalar, scalar->dimension};
   }
   if (std::holds_alternative<bool>(value)) return kBoolType;
+  if (std::holds_alternative<Profile>(value)) return kProfileType;
   return kShapeType;
 }
 
 NodeId node_of(const Value& value) { return std::get<Scalar>(value).node; }
+
+// `+`, `-` and `&` on two solids or two outlines. Returns nothing for other operators.
+template <typename Point>
+std::optional<Value> combine(BinaryOp op, const Field<Point>& a, const Field<Point>& b) {
+  switch (op) {
+    case BinaryOp::Add:
+      return Value{unite(a, b)};
+    case BinaryOp::Subtract:
+      return Value{subtract(a, b)};
+    case BinaryOp::Intersect:
+      return Value{intersect(a, b)};
+    default:
+      return std::nullopt;
+  }
+}
 
 std::string quoted(std::string_view text) { return "'" + std::string{text} + "'"; }
 
@@ -125,6 +141,26 @@ class Evaluator {
     std::optional<Value> positional(std::string_view description, const Type& expected) {
       for (Argument& argument : arguments_) {
         if (!argument.claimed && !argument.name) return checked(argument, description, expected);
+      }
+      fail("E0203", quoted(callee_) + " is missing " + std::string{description}, call_span_);
+      return std::nullopt;
+    }
+
+    // The next unnamed argument, which may measure anything: a length, an angle, ...
+    std::optional<Scalar> positional_scalar(std::string_view description) {
+      for (Argument& argument : arguments_) {
+        if (argument.claimed || argument.name) continue;
+        argument.claimed = true;
+        if (is_poison(argument.value)) {
+          ok_ = false;
+          return std::nullopt;
+        }
+        if (const auto* scalar = std::get_if<Scalar>(&argument.value)) return *scalar;
+        fail("E0204",
+             "expected a number for " + std::string{description} + ", found " +
+                 name(type_of(argument.value)),
+             argument.span);
+        return std::nullopt;
       }
       fail("E0203", quoted(callee_) + " is missing " + std::string{description}, call_span_);
       return std::nullopt;
@@ -363,8 +399,10 @@ class Evaluator {
     if (const auto* shape = std::get_if<Shape>(&value)) {
       exported_shape_ = *shape;
     } else {
+      const bool flat = std::holds_alternative<Profile>(value);
       report("E0204", "'export' needs a Shape, found " + name(type_of(value)),
-             ast_.exprs[exported.value].span);
+             ast_.exprs[exported.value].span,
+             flat ? "give the outline depth with .extrude(height: ...) or .revolve()" : "");
     }
   }
 
@@ -416,16 +454,10 @@ class Evaluator {
     if (is_poison(lhs) || is_poison(rhs)) return Poison{};
 
     if (const auto* a = std::get_if<Shape>(&lhs), *b = std::get_if<Shape>(&rhs); a && b) {
-      switch (binary.op) {
-        case BinaryOp::Add:
-          return unite(*a, *b);
-        case BinaryOp::Subtract:
-          return subtract(*a, *b);
-        case BinaryOp::Intersect:
-          return intersect(*a, *b);
-        default:
-          break;
-      }
+      if (const auto result = combine(binary.op, *a, *b)) return *result;
+    } else if (const auto* c = std::get_if<Profile>(&lhs), *d = std::get_if<Profile>(&rhs);
+               c && d) {
+      if (const auto result = combine(binary.op, *c, *d)) return *result;
     } else if (const auto* x = std::get_if<Scalar>(&lhs), *y = std::get_if<Scalar>(&rhs);
                x && y) {
       if (const auto result = scalar_binary(binary.op, *x, *y)) return *result;
@@ -570,7 +602,30 @@ class Evaluator {
 
     const std::string_view name = text_of(callee.span);
     if (name == "union") return union_call(call, span);
+    if (const auto function = functions_.find(name); function != functions_.end()) {
+      return function_call(function->second, call, span);
+    }
+    if (const auto solid = solid_call(name, call, span)) return *solid;
+    if (const auto outline = outline_call(name, call, span)) return *outline;
+    if (const auto number = math_call(name, call, span)) return *number;
 
+    if (lookup(name)) {
+      report("E0202", quoted(name) + " is not a function", callee.span);
+    } else {
+      report("E0202", "unknown function " + quoted(name), callee.span,
+             "shapes are sphere, box, cylinder, cone and torus; "
+             "outlines are circle, rect and polygon");
+    }
+    return Poison{};
+  }
+
+  // An optional rounding or size argument that defaults to zero.
+  NodeId or_zero(const std::optional<Value>& value) {
+    return value ? node_of(*value) : program_.graph.constant(0.0);
+  }
+
+  // The built-in solids. Returns nothing if `name` is not one of them.
+  std::optional<Value> solid_call(std::string_view name, const CallExpr& call, Span span) {
     if (name == "sphere") {
       Arguments args = arguments(name, call, span);
       const auto radius = args.required("radius", kLengthType);
@@ -582,28 +637,115 @@ class Evaluator {
       const auto x = args.required("x", kLengthType);
       const auto y = args.required("y", kLengthType);
       const auto z = args.required("z", kLengthType);
+      const auto round = args.optional("round", kLengthType);
       if (!args.finish()) return Poison{};
-      return box(node_of(*x), node_of(*y), node_of(*z));
+      return box(node_of(*x), node_of(*y), node_of(*z), or_zero(round));
     }
     if (name == "cylinder") {
       Arguments args = arguments(name, call, span);
       const auto radius = args.required("radius", kLengthType);
       const auto height = args.required("height", kLengthType);
+      const auto round = args.optional("round", kLengthType);
       if (!args.finish()) return Poison{};
-      return cylinder(node_of(*radius), node_of(*height));
+      return cylinder(node_of(*radius), node_of(*height), or_zero(round));
     }
+    if (name == "cone") {
+      Arguments args = arguments(name, call, span);
+      const auto radius = args.required("radius", kLengthType);
+      const auto height = args.required("height", kLengthType);
+      const auto top = args.optional("top", kLengthType);  // radius of a flat top
+      if (!args.finish()) return Poison{};
+      return cone(node_of(*radius), or_zero(top), node_of(*height));
+    }
+    if (name == "torus") {
+      Arguments args = arguments(name, call, span);
+      const auto ring = args.required("ring", kLengthType);
+      const auto tube = args.required("tube", kLengthType);
+      if (!args.finish()) return Poison{};
+      return torus(node_of(*ring), node_of(*tube));
+    }
+    return std::nullopt;
+  }
 
-    if (const auto function = functions_.find(name); function != functions_.end()) {
-      return function_call(function->second, call, span);
+  // The built-in outlines. Returns nothing if `name` is not one of them.
+  std::optional<Value> outline_call(std::string_view name, const CallExpr& call, Span span) {
+    if (name == "circle") {
+      Arguments args = arguments(name, call, span);
+      const auto radius = args.required("radius", kLengthType);
+      if (!args.finish()) return Poison{};
+      return circle(node_of(*radius));
     }
+    if (name == "rect") {
+      Arguments args = arguments(name, call, span);
+      const auto x = args.required("x", kLengthType);
+      const auto y = args.required("y", kLengthType);
+      const auto round = args.optional("round", kLengthType);
+      if (!args.finish()) return Poison{};
+      return rectangle(node_of(*x), node_of(*y), or_zero(round));
+    }
+    if (name == "polygon") {
+      Arguments args = arguments(name, call, span);
+      const auto sides = args.required("sides", kNumberType);
+      const auto radius = args.required("radius", kLengthType);
+      if (!args.finish()) return Poison{};
 
-    if (lookup(name)) {
-      report("E0202", quoted(name) + " is not a function", callee.span);
-    } else {
-      report("E0202", "unknown function " + quoted(name), callee.span,
-             "built-in shapes are sphere, box and cylinder");
+      // The number of edges decides how the shape is built, so it is needed now.
+      const double count = value_now(std::get<Scalar>(*sides));
+      if (count != std::floor(count) || count < 3 || count > 360) {
+        report("E0213", "a polygon needs a whole number of sides, from 3 to 360", span);
+        return Poison{};
+      }
+      return polygon(static_cast<int>(count), node_of(*radius));
     }
-    return Poison{};
+    return std::nullopt;
+  }
+
+  // The built-in math functions. Returns nothing if `name` is not one of them.
+  std::optional<Value> math_call(std::string_view name, const CallExpr& call, Span span) {
+    Graph& graph = program_.graph;
+    if (name == "sin" || name == "cos") {
+      Arguments args = arguments(name, call, span);
+      const auto angle = args.positional("an angle", kAngleType);
+      if (!args.finish()) return Poison{};
+      return Scalar{graph.unary(name == "sin" ? Op::Sin : Op::Cos, node_of(*angle)), kNumber};
+    }
+    if (name == "abs") {
+      Arguments args = arguments(name, call, span);
+      const auto value = args.positional_scalar("a value");
+      if (!args.finish()) return Poison{};
+      return Scalar{graph.unary(Op::Abs, value->node), value->dimension};
+    }
+    if (name == "sqrt") {
+      Arguments args = arguments(name, call, span);
+      const auto value = args.positional_scalar("a value");
+      if (!args.finish()) return Poison{};
+      const Dimension dimension = value->dimension;
+      if (dimension.length % 2 != 0 || dimension.angle % 2 != 0) {
+        report("E0204",
+               "cannot take the square root of " +
+                   caliper::name(Type{Type::Kind::Scalar, dimension}),
+               span, "the square root of an Area is a Length");
+        return Poison{};
+      }
+      return Scalar{graph.unary(Op::Sqrt, value->node),
+                    Dimension{dimension.length / 2, dimension.angle / 2}};
+    }
+    if (name == "min" || name == "max") {
+      Arguments args = arguments(name, call, span);
+      const auto first = args.positional_scalar("a first value");
+      const auto second = args.positional_scalar("a second value");
+      if (!args.finish()) return Poison{};
+      if (first->dimension != second->dimension) {
+        report("E0201",
+               "cannot compare " + caliper::name(Type{Type::Kind::Scalar, first->dimension}) +
+                   " and " + caliper::name(Type{Type::Kind::Scalar, second->dimension}),
+               span, "both sides must measure the same kind of thing");
+        return Poison{};
+      }
+      return Scalar{graph.binary(name == "min" ? Op::Min : Op::Max, first->node, second->node),
+                    first->dimension};
+    }
+    return std::nullopt;
   }
 
   Value method_call(const MemberExpr& member, const CallExpr& call, Span span) {
@@ -611,52 +753,109 @@ class Evaluator {
     if (is_poison(object)) return object;
 
     const std::string_view method = text_of(member.name);
-    const auto* shape = std::get_if<Shape>(&object);
-    if (!shape) {
+    if (const auto* shape = std::get_if<Shape>(&object)) {
+      if (const auto result = shape_method(*shape, method, call, span)) return *result;
+      report("E0212", "a Shape has no method " + quoted(method), member.name,
+             "shape methods are move, rotate, scale, blend, offset, shell and mirror_x/y/z");
+    } else if (const auto* profile = std::get_if<Profile>(&object)) {
+      if (const auto result = profile_method(*profile, method, call, span)) return *result;
+      report("E0212", "a Profile has no method " + quoted(method), member.name,
+             "outline methods are move, rotate, blend, offset, extrude and revolve");
+    } else {
       report("E0212", name(type_of(object)) + " has no method " + quoted(method), member.name);
-      return Poison{};
     }
+    return Poison{};
+  }
 
-    Graph& graph = program_.graph;
+  // Returns nothing if `method` is not a method of Shape.
+  std::optional<Value> shape_method(const Shape& shape, std::string_view method,
+                                    const CallExpr& call, Span span) {
+    Arguments args = arguments(method, call, span);
     if (method == "move") {
-      Arguments args = arguments(method, call, span);
       const auto x = args.optional("x", kLengthType);
       const auto y = args.optional("y", kLengthType);
       const auto z = args.optional("z", kLengthType);
       if (!args.finish()) return Poison{};
-      const NodeId zero = graph.constant(0.0);
-      return move(*shape, x ? node_of(*x) : zero, y ? node_of(*y) : zero, z ? node_of(*z) : zero);
+      return move(shape, or_zero(x), or_zero(y), or_zero(z));
     }
     if (method == "rotate") {
-      Arguments args = arguments(method, call, span);
       const auto x = args.optional("x", kAngleType);
       const auto y = args.optional("y", kAngleType);
       const auto z = args.optional("z", kAngleType);
       if (!args.finish()) return Poison{};
       // Applied in the order x, then y, then z.
-      Shape result = *shape;
+      Shape result = shape;
       if (x) result = rotate_x(std::move(result), node_of(*x));
       if (y) result = rotate_y(std::move(result), node_of(*y));
       if (z) result = rotate_z(std::move(result), node_of(*z));
       return result;
     }
     if (method == "scale") {
-      Arguments args = arguments(method, call, span);
       const auto by = args.required("by", kNumberType);
       if (!args.finish()) return Poison{};
-      return scale(*shape, node_of(*by));
+      return scale(shape, node_of(*by));
     }
     if (method == "blend") {
-      Arguments args = arguments(method, call, span);
       const auto other = args.positional("the shape to blend with", kShapeType);
       const auto radius = args.required("radius", kLengthType);
       if (!args.finish()) return Poison{};
-      return blend(*shape, std::get<Shape>(*other), node_of(*radius));
+      return blend(shape, std::get<Shape>(*other), node_of(*radius));
     }
+    if (method == "offset") {
+      const auto by = args.required("by", kLengthType);
+      if (!args.finish()) return Poison{};
+      return offset(shape, node_of(*by));
+    }
+    if (method == "shell") {
+      const auto thickness = args.required("thickness", kLengthType);
+      if (!args.finish()) return Poison{};
+      return shell(shape, node_of(*thickness));
+    }
+    if (method == "mirror_x" || method == "mirror_y" || method == "mirror_z") {
+      if (!args.finish()) return Poison{};
+      if (method == "mirror_x") return mirror_x(shape);
+      if (method == "mirror_y") return mirror_y(shape);
+      return mirror_z(shape);
+    }
+    return std::nullopt;
+  }
 
-    report("E0212", "a Shape has no method " + quoted(method), member.name,
-           "shape methods are move, rotate, scale and blend");
-    return Poison{};
+  // Returns nothing if `method` is not a method of Profile.
+  std::optional<Value> profile_method(const Profile& profile, std::string_view method,
+                                      const CallExpr& call, Span span) {
+    Arguments args = arguments(method, call, span);
+    if (method == "move") {
+      const auto x = args.optional("x", kLengthType);
+      const auto y = args.optional("y", kLengthType);
+      if (!args.finish()) return Poison{};
+      return move(profile, or_zero(x), or_zero(y));
+    }
+    if (method == "rotate") {
+      const auto by = args.required("by", kAngleType);
+      if (!args.finish()) return Poison{};
+      return rotate(profile, node_of(*by));
+    }
+    if (method == "blend") {
+      const auto other = args.positional("the outline to blend with", kProfileType);
+      const auto radius = args.required("radius", kLengthType);
+      if (!args.finish()) return Poison{};
+      return blend(profile, std::get<Profile>(*other), node_of(*radius));
+    }
+    if (method == "offset") {
+      const auto by = args.required("by", kLengthType);
+      if (!args.finish()) return Poison{};
+      return offset(profile, node_of(*by));
+    }
+    if (method == "extrude") {
+      const auto height = args.required("height", kLengthType);
+      if (!args.finish()) return Poison{};
+      return extrude(profile, node_of(*height));
+    }
+    if (method == "revolve") {
+      if (!args.finish()) return Poison{};
+      return revolve(profile);
+    }
+    return std::nullopt;
   }
 
   // `union(a, b, c)` or `union(for i in first..last => shape)`

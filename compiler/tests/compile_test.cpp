@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cmath>
+#include <numbers>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -406,4 +407,172 @@ TEST_CASE("a program with syntax errors is not evaluated") {
   const Program program = compile("let a = \nexport sphere(radius: a)");
   REQUIRE(program.diagnostics.size() == 1);
   CHECK(program.diagnostics[0].code == "E0101");
+}
+
+// --- More solids ----------------------------------------------------------------
+
+TEST_CASE("a torus lies flat around the origin") {
+  const Program program = valid("export torus(ring: 20mm, tube: 5mm)");
+  CHECK_THAT(distance(program, {20, 0, 0}), WithinAbs(-5.0, kTolerance));  // centre of the tube
+  CHECK_THAT(distance(program, {0, 0, 0}), WithinAbs(15.0, kTolerance));   // in the hole
+  CHECK_THAT(distance(program, {0, 25, 0}), WithinAbs(0.0, kTolerance));   // outer edge
+  CHECK_THAT(distance(program, {20, 0, 8}), WithinAbs(3.0, kTolerance));   // above the tube
+}
+
+TEST_CASE("a cone stands on z = 0 and narrows upwards") {
+  const Program pointed = valid("export cone(radius: 10mm, height: 20mm)");
+  CHECK(distance(pointed, {0, 0, 1}) < 0);
+  CHECK(distance(pointed, {9, 0, 1}) < 0);
+  CHECK(distance(pointed, {9, 0, 10}) > 0);  // the side has moved in by half way up
+  CHECK(distance(pointed, {4, 0, 10}) < 0);
+  CHECK_THAT(distance(pointed, {0, 0, 20}), WithinAbs(0.0, kTolerance));  // the tip
+  CHECK(distance(pointed, {0, 0, 21}) > 0);
+  CHECK(distance(pointed, {0, 0, -1}) > 0);
+
+  const Program flat = valid("export cone(radius: 10mm, height: 20mm, top: 6mm)");
+  CHECK(distance(flat, {5, 0, 19}) < 0);  // still wide near the top
+  CHECK_THAT(distance(flat, {0, 0, 20}), WithinAbs(0.0, kTolerance));
+}
+
+TEST_CASE("rounding edges keeps the overall size") {
+  const std::string sharp = "export box(x: 20mm, y: 20mm, z: 20mm)";
+  const std::string round = "export box(x: 20mm, y: 20mm, z: 20mm, round: 4mm)";
+
+  // Faces stay where they were.
+  CHECK_THAT(distance(round, {10, 0, 10}), WithinAbs(0.0, kTolerance));
+  CHECK_THAT(distance(round, {0, 0, 20}), WithinAbs(0.0, kTolerance));
+  CHECK_THAT(distance(round, {0, 0, 10}), WithinAbs(-10.0, kTolerance));
+  // The sharp corner is gone.
+  CHECK_THAT(distance(sharp, {10, 10, 20}), WithinAbs(0.0, kTolerance));
+  CHECK(distance(round, {10, 10, 20}) > 1.0);
+
+  const std::string can = "export cylinder(radius: 10mm, height: 20mm, round: 3mm)";
+  CHECK_THAT(distance(can, {10, 0, 10}), WithinAbs(0.0, kTolerance));
+  CHECK_THAT(distance(can, {0, 0, 20}), WithinAbs(0.0, kTolerance));
+  CHECK(distance(can, {10, 0, 20}) > 0.5);  // the rim is rounded off
+}
+
+TEST_CASE("offset grows or shrinks a shape") {
+  CHECK_THAT(distance("export sphere(radius: 10mm).offset(by: 2mm)", {12, 0, 0}),
+             WithinAbs(0.0, kTolerance));
+  CHECK_THAT(distance("export sphere(radius: 10mm).offset(by: -3mm)", {7, 0, 0}),
+             WithinAbs(0.0, kTolerance));
+}
+
+TEST_CASE("shell hollows a shape") {
+  const Program program = valid("export sphere(radius: 10mm).shell(thickness: 2mm)");
+  CHECK(distance(program, {10, 0, 0}) < 0);   // in the skin
+  CHECK(distance(program, {0, 0, 0}) > 0);    // hollow inside
+  CHECK_THAT(distance(program, {11, 0, 0}), WithinAbs(0.0, kTolerance));
+  CHECK_THAT(distance(program, {9, 0, 0}), WithinAbs(0.0, kTolerance));
+}
+
+TEST_CASE("mirror copies the positive side onto the negative side") {
+  const std::string ball = "let ball = sphere(radius: 2mm)";
+  CHECK_THAT(distance(ball + ".move(x: 10mm)\nexport ball.mirror_x()", {-10, 0, 0}),
+             WithinAbs(-2.0, kTolerance));
+  CHECK_THAT(distance(ball + ".move(y: 10mm)\nexport ball.mirror_y()", {0, -10, 0}),
+             WithinAbs(-2.0, kTolerance));
+  CHECK_THAT(distance(ball + ".move(z: 10mm)\nexport ball.mirror_z()", {0, 0, -10}),
+             WithinAbs(-2.0, kTolerance));
+  // The original side is unchanged.
+  CHECK_THAT(distance(ball + ".move(x: 10mm)\nexport ball.mirror_x()", {10, 0, 0}),
+             WithinAbs(-2.0, kTolerance));
+}
+
+// --- Outlines -------------------------------------------------------------------
+
+TEST_CASE("an extruded circle is a cylinder") {
+  const Program program = valid("export circle(radius: 5mm).extrude(height: 10mm)");
+  CHECK_THAT(distance(program, {0, 0, 5}), WithinAbs(-5.0, kTolerance));
+  CHECK_THAT(distance(program, {6, 0, 5}), WithinAbs(1.0, kTolerance));
+  CHECK_THAT(distance(program, {0, 0, 11}), WithinAbs(1.0, kTolerance));
+  CHECK_THAT(distance(program, {8, 0, 14}), WithinAbs(5.0, kTolerance));  // off the rim: 3-4-5
+}
+
+TEST_CASE("an extruded rectangle is a box") {
+  const Program program = valid("export rect(x: 40mm, y: 30mm).extrude(height: 10mm)");
+  CHECK_THAT(distance(program, {0, 0, 5}), WithinAbs(-5.0, kTolerance));
+  CHECK_THAT(distance(program, {21, 0, 5}), WithinAbs(1.0, kTolerance));
+  CHECK_THAT(distance(program, {0, -17, 5}), WithinAbs(2.0, kTolerance));
+}
+
+TEST_CASE("a polygon has flat edges and reaches its radius at the corners") {
+  // A hexagon with corners 10mm out: its flat edges are 10 * cos(30deg) from the centre.
+  const Program program = valid("export polygon(sides: 6, radius: 10mm).extrude(height: 10mm)");
+  const double to_edge = 10.0 * std::cos(std::numbers::pi / 6.0);
+  CHECK_THAT(distance(program, {10, 0, 5}), WithinAbs(0.0, kTolerance));  // a corner, on +x
+  CHECK_THAT(distance(program, {0, to_edge, 5}), WithinAbs(0.0, kTolerance));  // middle of an edge
+  CHECK(distance(program, {0, 9.5, 5}) > 0);  // a circle of the same radius would cover this
+  CHECK_THAT(distance(program, {0, 0, 5}), WithinAbs(-5.0, kTolerance));
+}
+
+TEST_CASE("outlines combine and transform like solids") {
+  const std::string plate = "let plate = rect(x: 40mm, y: 20mm)\n";
+  const std::string hole = "let hole = circle(radius: 4mm).move(x: 10mm)\n";
+
+  const Program drilled = valid(plate + hole + "export (plate - hole).extrude(height: 5mm)");
+  CHECK(distance(drilled, {10, 0, 2}) > 0);   // in the hole
+  CHECK(distance(drilled, {-10, 0, 2}) < 0);  // solid plate
+
+  const Program joined = valid(plate + hole + "export (plate + hole.move(x: 12mm)).extrude(height: 5mm)");
+  CHECK(distance(joined, {24, 0, 2}) < 0);  // the circle now sticks out past the plate's end
+
+  const Program turned = valid("export rect(x: 40mm, y: 2mm).rotate(by: 90deg).extrude(height: 5mm)");
+  CHECK(distance(turned, {0, 15, 2}) < 0);
+  CHECK(distance(turned, {15, 0, 2}) > 0);
+
+  const Program grown = valid("export circle(radius: 5mm).offset(by: 2mm).extrude(height: 5mm)");
+  CHECK_THAT(distance(grown, {7, 0, 2}), WithinAbs(0.0, kTolerance));
+}
+
+TEST_CASE("revolving an outline spins it around the z axis") {
+  // A 4mm circle held 20mm from the axis sweeps out a torus.
+  const Program ring = valid("export circle(radius: 4mm).move(x: 20mm).revolve()");
+  const Program torus = valid("export torus(ring: 20mm, tube: 4mm)");
+  for (const Point point : {Point{20, 0, 0}, Point{0, 23, 1}, Point{-14, 14, -2}, Point{0, 0, 9}}) {
+    CHECK_THAT(distance(ring, point), WithinAbs(distance(torus, point), kTolerance));
+  }
+}
+
+// --- Math -----------------------------------------------------------------------
+
+TEST_CASE("math functions follow units") {
+  CHECK_THAT(distance("export sphere(radius: 10mm * sin(90deg))", {0, 0, 0}),
+             WithinAbs(-10.0, kTolerance));
+  CHECK_THAT(distance("export sphere(radius: 10mm * cos(60deg))", {0, 0, 0}),
+             WithinAbs(-5.0, kTolerance));
+  CHECK_THAT(distance("export sphere(radius: sqrt(9mm * 16mm))", {0, 0, 0}),
+             WithinAbs(-12.0, kTolerance));
+  CHECK_THAT(distance("export sphere(radius: abs(-7mm))", {0, 0, 0}), WithinAbs(-7.0, kTolerance));
+  CHECK_THAT(distance("export sphere(radius: min(3mm, 1cm))", {0, 0, 0}),
+             WithinAbs(-3.0, kTolerance));
+  CHECK_THAT(distance("export sphere(radius: max(3mm, 1cm))", {0, 0, 0}),
+             WithinAbs(-10.0, kTolerance));
+}
+
+TEST_CASE("mistakes with the new features are reported") {
+  CHECK(error("export circle(radius: 5mm)") == "'export' needs a Shape, found Profile");
+  CHECK(error("export circle(radius: 5mm) + sphere(radius: 5mm)") ==
+        "cannot add Profile and Shape");
+  CHECK(error("export circle(radius: 5mm).shell(thickness: 1mm)") ==
+        "a Profile has no method 'shell'");
+  CHECK(error("export sphere(radius: 5mm).extrude(height: 1mm)") ==
+        "a Shape has no method 'extrude'");
+  CHECK(error("export polygon(sides: 2, radius: 5mm).extrude(height: 1mm)") ==
+        "a polygon needs a whole number of sides, from 3 to 360");
+  CHECK(error("export polygon(sides: 4.5, radius: 5mm).extrude(height: 1mm)") ==
+        "a polygon needs a whole number of sides, from 3 to 360");
+  CHECK(error("export sphere(radius: sin(5mm) * 1mm)") ==
+        "expected Angle for 'an angle', found Length");
+  CHECK(error("export sphere(radius: sqrt(4mm))") == "cannot take the square root of Length");
+  CHECK(error("export sphere(radius: min(1mm, 2deg))") == "cannot compare Length and Angle");
+  CHECK(error("export sphere(radius: 5mm).mirror_x(x: 1mm)") == "'mirror_x' has no argument 'x'");
+}
+
+TEST_CASE("a user function may reuse a built-in name") {
+  CHECK_THAT(distance("fn sphere(size: Length) -> Shape { box(x: size, y: size, z: size) }\n"
+                      "export sphere(size: 10mm)",
+                      {5, 5, 10}),
+             WithinAbs(0.0, kTolerance));
 }
