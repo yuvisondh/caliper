@@ -3,6 +3,14 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "exports": "./dist/caliper.mjs",
-  "files": ["dist"]
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./dist/caliper.mjs"
+    }
+  },
+  "files": [
+    "dist",
+    "index.d.ts"
+  ]
 }
