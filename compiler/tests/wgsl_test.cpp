@@ -39,7 +39,9 @@ TEST_CASE("a root that is a leaf is returned directly") {
 
 TEST_CASE("parameters are read through caliper_param") {
   Graph graph;
-  const NodeId root = graph.binary(Op::Add, graph.y(), graph.parameter(3));
+  const NodeId y = graph.y();
+  const NodeId parameter = graph.parameter(3);
+  const NodeId root = graph.binary(Op::Add, y, parameter);
   CHECK_THAT(emit_wgsl(graph, root), ContainsSubstring("let v2 = p.y + caliper_param(3u);"));
 }
 
