@@ -16,7 +16,7 @@ const caliper = StreamLanguage.define({
       const word = stream.current()
       if (KEYWORDS.has(word)) return 'keyword'
       if (/^[A-Z]/.test(word)) return 'typeName'
-      if (stream.peek() === '(') return 'function'
+      if (stream.peek() === '(') return 'variableName.function'
       if (stream.peek() === ':') return 'propertyName'
       return 'variableName'
     }

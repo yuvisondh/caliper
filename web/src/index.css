@@ -146,7 +146,12 @@
 
   --glass-fill: oklch(1 0 0 / 55%);
   --glass-edge: oklch(1 0 0 / 70%);
+  --glass-sheen: oklch(1 0 0 / 45%);
   --glass-shadow: oklch(0.3 0.05 260 / 22%);
+
+  /* The colours the viewport shader paints behind the shape, for before it has drawn. */
+  --viewport-low: #f4f5f7;
+  --viewport-high: #dfe8f7;
 }
 
 .dark {
@@ -161,11 +166,22 @@
 
   --glass-fill: oklch(0.25 0.01 260 / 55%);
   --glass-edge: oklch(1 0 0 / 14%);
+  --glass-sheen: oklch(1 0 0 / 7%);
   --glass-shadow: oklch(0 0 0 / 45%);
+
+  --viewport-low: #0e1015;
+  --viewport-high: #171b26;
+}
+
+@utility viewport-backdrop {
+  background: linear-gradient(to top, var(--viewport-low), var(--viewport-high));
 }
 
 @utility glass {
-  background: var(--glass-fill);
+  /* A faint sheen along the top edge, as if lit from above. */
+  background:
+    linear-gradient(to bottom, var(--glass-sheen), transparent 45%),
+    var(--glass-fill);
   border: 1px solid var(--glass-edge);
   box-shadow:
     inset 0 1px 0 var(--glass-edge),

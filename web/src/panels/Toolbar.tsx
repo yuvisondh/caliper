@@ -11,8 +11,8 @@ export function Toolbar({ dark, onToggleDark }: ToolbarProps) {
   const setSource = usePlayground((state) => state.setSource)
 
   return (
-    <header className="glass flex items-center gap-1 rounded-full py-1.5 pr-1.5 pl-5">
-      <span className="mr-3 font-semibold tracking-tight">caliper</span>
+    <nav aria-label="Examples and settings" className="glass flex items-center gap-1 rounded-full p-1.5">
+      <span className="px-3 font-mono text-xs text-muted-foreground">examples</span>
       {examples.map((example) => (
         <Button
           key={example.name}
@@ -33,6 +33,6 @@ export function Toolbar({ dark, onToggleDark }: ToolbarProps) {
       >
         {dark ? <Sun /> : <Moon />}
       </Button>
-    </header>
+    </nav>
   )
 }
