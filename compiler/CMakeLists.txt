@@ -7,7 +7,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)  # no C++ modules in this project
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_library(caliper_core src/version.cpp)
+add_library(caliper_core
+  src/diagnostic.cpp
+  src/lexer.cpp
+  src/source.cpp
+  src/version.cpp)
 target_include_directories(caliper_core PUBLIC src)
 target_compile_definitions(caliper_core PRIVATE CALIPER_VERSION="${PROJECT_VERSION}")
 target_compile_options(caliper_core PRIVATE -Wall -Wextra -Wpedantic)
@@ -41,7 +45,10 @@ else()
       GIT_SHALLOW ON)
     FetchContent_MakeAvailable(Catch2)
 
-    add_executable(caliper_tests tests/version_test.cpp)
+    add_executable(caliper_tests
+      tests/diagnostic_test.cpp
+      tests/lexer_test.cpp
+      tests/version_test.cpp)
     target_link_libraries(caliper_tests PRIVATE caliper_core Catch2::Catch2WithMain)
 
     list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
