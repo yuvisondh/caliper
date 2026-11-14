@@ -1,5 +1,6 @@
 import { usePlayground } from '@/store'
 
+/** Compiler errors, laid out with box-drawing characters the way the command line prints them. */
 export function Diagnostics() {
   const diagnostics = usePlayground((state) => state.diagnostics)
   if (diagnostics.length === 0) return null
@@ -9,14 +10,24 @@ export function Diagnostics() {
       {diagnostics.map((diagnostic) => (
         <li key={`${diagnostic.start.offset}:${diagnostic.code}`} className="border-b px-4 py-3 last:border-b-0">
           <p>
-            <span className="text-destructive">error</span>
+            <span className="text-destructive">error[{diagnostic.code}]</span>
             <span className="text-muted-foreground">
               {' '}
-              {diagnostic.start.line}:{diagnostic.start.column}{' '}
+              line {diagnostic.start.line}, column {diagnostic.start.column}
+            </span>
+          </p>
+          <p>
+            <span aria-hidden="true" className="text-muted-foreground">
+              {diagnostic.help ? '├─ ' : '└─ '}
             </span>
             {diagnostic.message}
           </p>
-          {diagnostic.help && <p className="text-muted-foreground">help: {diagnostic.help}</p>}
+          {diagnostic.help && (
+            <p className="text-muted-foreground">
+              <span aria-hidden="true">└─ </span>
+              help: {diagnostic.help}
+            </p>
+          )}
         </li>
       ))}
     </ul>

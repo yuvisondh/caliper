@@ -12,6 +12,10 @@ function EditorPanel() {
   return (
     <section aria-label="Editor" className="flex h-full flex-col bg-card">
       <header className="flex items-baseline gap-2 border-b px-4 py-3">
+        {/* The jaws of a caliper, drawn in box characters. */}
+        <span aria-hidden="true" className="font-mono text-sm text-muted-foreground">
+          ├─┤
+        </span>
         <h1 className="font-semibold tracking-tight">caliper</h1>
         <span className="font-mono text-xs text-muted-foreground">playground</span>
       </header>
@@ -33,6 +37,9 @@ function ViewportPanel({ dark, onToggleDark }: { dark: boolean; onToggleDark: ()
           <Toolbar dark={dark} onToggleDark={onToggleDark} />
         </div>
       </div>
+      <p className="pointer-events-none absolute bottom-4 left-4 font-mono text-xs text-muted-foreground">
+        + = 10 mm
+      </p>
       <div className="absolute right-4 bottom-4">
         <ParameterTray />
       </div>

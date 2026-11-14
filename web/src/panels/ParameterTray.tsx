@@ -52,7 +52,7 @@ export function ParameterTray() {
 
   return (
     <section aria-label="Parameters" className="glass grid w-60 gap-4 rounded-3xl p-5">
-      <h2 className="font-mono text-xs text-muted-foreground">parameters</h2>
+      <h2 className="font-mono text-xs text-muted-foreground">// parameters</h2>
       {parameters.map((parameter) => (
         <ParameterSlider key={parameter.name} parameter={parameter} />
       ))}

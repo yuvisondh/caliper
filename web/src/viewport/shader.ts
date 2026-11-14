@@ -81,6 +81,24 @@ fn backdrop(direction: vec3f) -> vec3f {
   return mix(light, night, u.dark);
 }
 
+// Small plus signs every 10 mm across the floor, like the marks on a cutting mat. They
+// give a sense of scale. Returns how strongly a floor point is covered by a mark.
+fn floor_marks(p: vec2f, floor_distance: f32) -> f32 {
+  let spacing = 10.0;
+  let arm = 1.1;
+  // The size of one pixel on the floor here. Marks are never drawn thinner than that,
+  // and fade out once they would be too small to read.
+  let pixel = floor_distance * 2.0 / (u.resolution.y * u.focal);
+  let thickness = max(0.1, pixel * 0.75);
+
+  let offset = abs(fract(p / spacing + 0.5) - 0.5) * spacing;
+  let across = step(offset.x, arm) * (1.0 - smoothstep(thickness, thickness * 2.0, offset.y));
+  let along = step(offset.y, arm) * (1.0 - smoothstep(thickness, thickness * 2.0, offset.x));
+  // Keep the marks to a mat around the origin so they frame the part, not the horizon.
+  let on_mat = 1.0 - smoothstep(70.0, 190.0, length(p));
+  return max(across, along) * on_mat * (1.0 - smoothstep(0.3, 0.9, pixel));
+}
+
 // The backdrop, darkened where the shape would cast a shadow on the plane z = 0. The
 // plane itself is never drawn, so it reads as a studio floor without hiding anything.
 fn surroundings(direction: vec3f) -> vec3f {
@@ -92,7 +110,10 @@ fn surroundings(direction: vec3f) -> vec3f {
 
   let p = u.eye + direction * floor_distance;
   let contact = clamp(caliper_sdf(p) / 12.0, 0.0, 1.0);
-  return base * mix(0.74, 1.0, key_light_reaching(p)) * mix(0.82, 1.0, contact);
+  let shaded = base * mix(0.74, 1.0, key_light_reaching(p)) * mix(0.82, 1.0, contact);
+
+  let ink = mix(vec3f(0.30, 0.34, 0.42), vec3f(0.80, 0.85, 0.95), u.dark);
+  return mix(shaded, ink, floor_marks(p.xy, floor_distance) * 0.22);
 }
 
 // The colour of the shape's surface at p, encoded for display.

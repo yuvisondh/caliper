@@ -12,7 +12,7 @@ export function Toolbar({ dark, onToggleDark }: ToolbarProps) {
 
   return (
     <nav aria-label="Examples and settings" className="glass flex items-center gap-1 rounded-full p-1.5">
-      <span className="px-3 font-mono text-xs text-muted-foreground">examples</span>
+      <span className="px-3 font-mono text-xs text-muted-foreground">// examples</span>
       {examples.map((example) => (
         <Button
           key={example.name}
