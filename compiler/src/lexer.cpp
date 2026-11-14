@@ -36,19 +36,8 @@ constexpr std::array<Keyword, 10> kKeywords{{
     {"false", TokenKind::KwFalse},
 }};
 
-struct UnitSuffix {
-  std::string_view text;
-  Unit unit;
-};
-
-constexpr std::array<UnitSuffix, 6> kUnits{{
-    {"mm", Unit::Millimetre},
-    {"cm", Unit::Centimetre},
-    {"m", Unit::Metre},
-    {"in", Unit::Inch},
-    {"deg", Unit::Degree},
-    {"rad", Unit::Radian},
-}};
+constexpr std::array<Unit, 6> kUnits{Unit::Millimetre, Unit::Centimetre, Unit::Metre,
+                                     Unit::Inch,       Unit::Degree,     Unit::Radian};
 
 class Lexer {
  public:
@@ -196,17 +185,17 @@ class Lexer {
     Unit unit = Unit::None;
     if (is_identifier_start(peek())) {
       while (is_identifier_part(peek())) ++position_;
-      const std::string_view suffix = source_.substr(digits_end, position_ - digits_end);
+      const std::string_view written = source_.substr(digits_end, position_ - digits_end);
       bool known = false;
-      for (const UnitSuffix& candidate : kUnits) {
-        if (candidate.text == suffix) {
-          unit = candidate.unit;
+      for (const Unit candidate : kUnits) {
+        if (suffix(candidate) == written) {
+          unit = candidate;
           known = true;
           break;
         }
       }
       if (!known) {
-        report("E0002", "unknown unit '" + std::string{suffix} + "'", digits_end,
+        report("E0002", "unknown unit '" + std::string{written} + "'", digits_end,
                "known units are mm, cm, m, in, deg and rad");
       }
     }

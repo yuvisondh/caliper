@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #include "source.hpp"
 
@@ -64,5 +65,11 @@ struct Token {
   double value = 0.0;      // Number only
   Unit unit = Unit::None;  // Number only
 };
+
+// How a token is named in an error message, e.g. "')'" or "a number".
+std::string_view describe(TokenKind kind);
+
+// The source spelling of a unit, e.g. "mm". Empty for Unit::None.
+std::string_view suffix(Unit unit);
 
 }  // namespace caliper
