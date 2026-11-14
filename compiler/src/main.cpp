@@ -5,8 +5,8 @@
 #include <string>
 #include <string_view>
 
+#include "compile.hpp"
 #include "diagnostic.hpp"
-#include "parser.hpp"
 #include "version.hpp"
 
 namespace {
@@ -33,7 +33,7 @@ int check(const std::string& path, bool json) {
     return kExitUsage;
   }
 
-  const caliper::ParseResult result = caliper::parse(*source);
+  const caliper::Program result = caliper::compile(*source);
   if (json) {
     std::cout << caliper::to_json(result.diagnostics, *source) << '\n';
   } else {

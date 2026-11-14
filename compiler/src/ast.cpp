@@ -4,8 +4,6 @@
 #include <charconv>
 
 namespace caliper {
-namespace {
-
 std::string_view symbol(UnaryOp op) {
   switch (op) {
     case UnaryOp::Negate:
@@ -47,6 +45,8 @@ std::string_view symbol(BinaryOp op) {
   }
   return "?";
 }
+
+namespace {
 
 class Dumper {
  public:

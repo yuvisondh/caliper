@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "compile.hpp"
 #include "diagnostic.hpp"
 #include "parser.hpp"
 
@@ -74,6 +75,11 @@ TEST_CASE("example programs have no errors") {
 
   for (const fs::path& program : programs) {
     INFO(program.filename().string());
-    CHECK(caliper::parse(read(program)).diagnostics.empty());
+    const caliper::Program compiled = caliper::compile(read(program));
+    for (const caliper::Diagnostic& diagnostic : compiled.diagnostics) {
+      UNSCOPED_INFO(diagnostic.message);
+    }
+    CHECK(compiled.diagnostics.empty());
+    CHECK(compiled.root.has_value());
   }
 }

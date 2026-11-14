@@ -9,12 +9,15 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_library(caliper_core
   src/ast.cpp
+  src/compile.cpp
   src/diagnostic.cpp
   src/ir.cpp
   src/lexer.cpp
   src/parser.cpp
+  src/shapes.cpp
   src/source.cpp
   src/token.cpp
+  src/types.cpp
   src/version.cpp)
 target_include_directories(caliper_core PUBLIC src)
 target_compile_definitions(caliper_core PRIVATE CALIPER_VERSION="${PROJECT_VERSION}")
@@ -50,6 +53,7 @@ else()
     FetchContent_MakeAvailable(Catch2)
 
     add_executable(caliper_tests
+      tests/compile_test.cpp
       tests/diagnostic_test.cpp
       tests/golden_test.cpp
       tests/ir_test.cpp

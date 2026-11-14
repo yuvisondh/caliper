@@ -222,13 +222,13 @@ class Parser {
     const auto name = expect(TokenKind::Identifier);
     if (!name || !expect(TokenKind::LParen)) return fail_statement();
 
-    std::vector<Parameter> parameters;
+    std::vector<FnParameter> parameters;
     while (!check(TokenKind::RParen)) {
       const auto parameter_name = expect(TokenKind::Identifier);
       if (!parameter_name || !expect(TokenKind::Colon)) return fail_statement();
       const auto parameter_type = expect(TokenKind::Identifier);
       if (!parameter_type) return fail_statement();
-      parameters.push_back(Parameter{*parameter_name, *parameter_type});
+      parameters.push_back(FnParameter{*parameter_name, *parameter_type});
       if (!match(TokenKind::Comma)) break;
     }
     if (!expect(TokenKind::RParen) || !expect(TokenKind::Arrow)) return fail_statement();

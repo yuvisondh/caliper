@@ -117,14 +117,14 @@ struct ParamStmt {
   ExprId high;
 };
 
-struct Parameter {
+struct FnParameter {
   Span name;
   Span type;
 };
 
 struct FnStmt {
   Span name;
-  std::vector<Parameter> parameters;
+  std::vector<FnParameter> parameters;
   Span return_type;
   ExprId body;
 };
@@ -143,6 +143,10 @@ struct Ast {
   std::vector<Stmt> stmts;
   std::vector<StmtId> top_level;
 };
+
+// The source spelling of an operator, e.g. "+".
+std::string_view symbol(UnaryOp op);
+std::string_view symbol(BinaryOp op);
 
 // Renders the tree as S-expressions, one top-level statement per line. Used by tests.
 std::string dump(const Ast& ast, std::string_view source);
