@@ -24,7 +24,7 @@ jobs:
       - run: ctest --preset native-asan
       - run: ./build/native-asan/caliper --version
 
-  wasm:
+  web:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,3 +36,13 @@ jobs:
         working-directory: compiler
       - name: Load the module in Node
         run: node -e "import('./packages/compiler-wasm/dist/caliper.mjs').then(m => m.default()).then(c => console.log('caliper', c.version()))"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web lint
+      - run: pnpm --filter web build
