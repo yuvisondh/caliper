@@ -55,6 +55,24 @@ TEST_CASE("operations on constants are folded") {
   CHECK(graph[root].value == 4.0);
 }
 
+TEST_CASE("operations that change nothing are dropped") {
+  Graph graph;
+  const NodeId x = graph.x();
+  const NodeId zero = graph.constant(0.0);
+  const NodeId one = graph.constant(1.0);
+
+  CHECK(graph.binary(Op::Add, x, zero) == x);
+  CHECK(graph.binary(Op::Add, zero, x) == x);
+  CHECK(graph.binary(Op::Subtract, x, zero) == x);
+  CHECK(graph.binary(Op::Multiply, x, one) == x);
+  CHECK(graph.binary(Op::Multiply, one, x) == x);
+  CHECK(graph.binary(Op::Divide, x, one) == x);
+
+  // These do change the value, so they stay.
+  CHECK(graph.binary(Op::Subtract, zero, x) != x);
+  CHECK(graph.binary(Op::Divide, one, x) != x);
+}
+
 TEST_CASE("a folded NaN is stored once") {
   Graph graph;
   const NodeId a = graph.binary(Op::Divide, graph.constant(0.0), graph.constant(0.0));

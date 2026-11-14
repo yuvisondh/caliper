@@ -98,6 +98,29 @@ NodeId Graph::binary(Op op, NodeId a, NodeId b) {
   if (nodes_[a].op == Op::Constant && nodes_[b].op == Op::Constant) {
     return constant(apply_binary(op, nodes_[a].value, nodes_[b].value));
   }
+  // Drop operations that cannot change the value: x + 0, x - 0, x * 1 and x / 1.
+  const auto is_constant = [this](NodeId id, double value) {
+    return nodes_[id].op == Op::Constant && nodes_[id].value == value;
+  };
+  switch (op) {
+    case Op::Add:
+      if (is_constant(a, 0.0)) return b;
+      if (is_constant(b, 0.0)) return a;
+      break;
+    case Op::Subtract:
+      if (is_constant(b, 0.0)) return a;
+      break;
+    case Op::Multiply:
+      if (is_constant(a, 1.0)) return b;
+      if (is_constant(b, 1.0)) return a;
+      break;
+    case Op::Divide:
+      if (is_constant(b, 1.0)) return a;
+      break;
+    default:
+      break;
+  }
+
   // Order the operands of commutative operations so `a + b` and `b + a` are one node.
   if (is_commutative(op) && a > b) std::swap(a, b);
   return intern(Node{op, a, b});

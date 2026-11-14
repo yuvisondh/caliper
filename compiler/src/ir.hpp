@@ -57,7 +57,8 @@ class Graph {
   NodeId y() { return intern(Node{Op::Y}); }
   NodeId z() { return intern(Node{Op::Z}); }
 
-  // Operations on constants are computed immediately rather than stored.
+  // Operations on constants are computed immediately rather than stored, and
+  // operations that cannot change a value (such as adding zero) return it unchanged.
   NodeId unary(Op op, NodeId a);
   NodeId binary(Op op, NodeId a, NodeId b);
 
