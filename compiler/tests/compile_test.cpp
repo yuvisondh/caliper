@@ -286,7 +286,7 @@ fn tube(radius: Length, height: Length, wall: Length) -> Shape {
   outer - inner
 }
 
-let hole = cylinder(radius: 1.5mm, height: 10mm).move(x: 12mm)
+let hole = cylinder(radius: 1.5mm, height: 10mm).move(x: 12mm, z: -1mm)
 let drain = union(for i in 0..holes => hole.rotate(z: i * 360deg / holes))
 
 export tube(radius: 20mm, height: 60mm, wall: wall) - drain

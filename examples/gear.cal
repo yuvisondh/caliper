@@ -8,9 +8,10 @@ let ring = union(for i in 0..teeth => tooth.rotate(z: i * 360deg / teeth))
 
 let disc = cylinder(radius: pitch, height: thickness)
 let hub = cylinder(radius: 10mm, height: thickness + 4mm, round: 1mm)
-let bore = polygon(sides: 6, radius: 5mm).extrude(height: thickness + 4mm)
 
-let window = cylinder(radius: 5mm, height: thickness).move(x: 19mm)
+// Cutters reach 1mm past the faces they cut, so they leave clean openings.
+let bore = polygon(sides: 6, radius: 5mm).extrude(height: thickness + 6mm).move(z: -1mm)
+let window = cylinder(radius: 5mm, height: thickness + 2mm).move(x: 19mm, z: -1mm)
 let windows = union(for i in 0..5 => window.rotate(z: i * 72deg))
 
 export disc.blend(ring, radius: 1mm) + hub - bore - windows

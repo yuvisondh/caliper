@@ -4,6 +4,8 @@ param screw = 2.2mm in 1.5mm..4mm
 
 let base = box(x: 60mm, y: 24mm, z: 5mm, round: 1.5mm)
 let side = box(x: 5mm, y: 24mm, z: 30mm, round: 1.5mm).move(x: 27.5mm)
-let countersink = cone(radius: screw, top: screw * 2.2, height: 5mm).move(x: 14mm)
+let shank = cylinder(radius: screw, height: 7mm).move(z: -1mm)
+let head = cone(radius: screw, top: screw * 2.2, height: 4mm).move(z: 2mm)
+let hole = (shank + head).move(x: 14mm)
 
-export (base.blend(side, radius: 4mm) - countersink).mirror_x()
+export (base.blend(side, radius: 4mm) - hole).mirror_x()

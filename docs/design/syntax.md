@@ -1,6 +1,6 @@
 # Syntax
 
-Status: accepted design. Implementation is in progress; see the README for what works today.
+Everything here works today unless it is marked as planned.
 
 ## A complete program
 
@@ -15,7 +15,7 @@ fn tube(radius: Length, height: Length, wall: Length) -> Shape {
   outer - inner
 }
 
-let hole = cylinder(radius: 1.5mm, height: 10mm).move(x: 12mm)
+let hole = cylinder(radius: 1.5mm, height: 10mm).move(x: 12mm, z: -1mm)
 let drain = union(for i in 0..holes => hole.rotate(z: i * 360deg / holes))
 
 export tube(radius: 20mm, height: 60mm, wall: wall) - drain
@@ -58,7 +58,10 @@ overall size.
 Solids sit on z = 0 the way a part sits on a print bed.
 
 - Combining: `a + b` (union), `a - b` (difference), `a & b` (intersection), `union(a, b, c)`.
-- Smooth combining: `a.blend(b, radius: 2mm)`.
+- Cutting a hole: make the cutter stick out past the face it cuts, as in the cup above. If the two
+  faces line up exactly, a skin with no thickness is left over the hole.
+- Smooth combining: `a.blend(b, radius: 2mm)`. Where two faces line up, the blend adds up to a
+  quarter of its radius to them.
 - Placing: `.move(x:, y:, z:)`, `.rotate(x:, y:, z:)`, `.scale(by:)`. Rotations given together
   apply in x, y, z order.
 - Reshaping: `.offset(by:)` grows or shrinks a shape; `.shell(thickness:)` hollows it into a skin.
