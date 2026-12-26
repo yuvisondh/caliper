@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { compile, type Diagnostic, type Parameter } from '@/compiler/client'
+import { compile, type Diagnostic, exportStl, type Parameter } from '@/compiler/client'
 import bracket from '../../examples/bracket.cal?raw'
 import cup from '../../examples/cup.cal?raw'
 import gear from '../../examples/gear.cal?raw'
@@ -23,9 +23,12 @@ interface PlaygroundState {
   /** The last shader that compiled. It stays on screen while the source has errors. */
   shader: string | null
   compiling: boolean
+  exporting: boolean
 
   setSource: (source: string) => void
   setValue: (name: string, value: number) => void
+  /** Downloads the shape, at its current slider positions, for 3D printing. */
+  downloadStl: () => Promise<void>
 }
 
 export const usePlayground = create<PlaygroundState>((set, get) => {
@@ -64,6 +67,7 @@ export const usePlayground = create<PlaygroundState>((set, get) => {
     values: {},
     shader: null,
     compiling: false,
+    exporting: false,
 
     setSource(source) {
       set({ source })
@@ -77,6 +81,21 @@ export const usePlayground = create<PlaygroundState>((set, get) => {
       if (get().parameters.find((parameter) => parameter.name === name)?.structural) {
         void recompile()
       }
+    },
+
+    async downloadStl() {
+      const { source, parameters } = get()
+      set({ exporting: true })
+      const stl = await exportStl(source, parameters.map(valueOf))
+      set({ exporting: false })
+      if (!stl) return
+
+      const url = URL.createObjectURL(new Blob([stl], { type: 'model/stl' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'caliper.stl'
+      link.click()
+      URL.revokeObjectURL(url)
     },
   }
 })

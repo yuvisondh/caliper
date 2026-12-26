@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "compile.hpp"
+#include "mesh.hpp"
 #include "version.hpp"
 #include "wgsl.hpp"
 
@@ -50,9 +51,31 @@ val compile(const std::string& source, const val& parameter_values) {
   return result;
 }
 
+// Compiles a program and returns its shape as the bytes of an STL file, or null if the
+// program has errors or its shape is empty. `parameter_values` works as in `compile`.
+val export_stl(const std::string& source, const val& parameter_values) {
+  std::vector<double> values = emscripten::vecFromJSArray<double>(parameter_values);
+  const caliper::Program program = caliper::compile(source, values);
+  if (!program.root) return val::null();
+  for (std::size_t i = values.size(); i < program.parameters.size(); ++i) {
+    values.push_back(program.parameters[i].default_value);
+  }
+
+  const auto bounds = caliper::find_bounds(program.graph, *program.root, values);
+  if (!bounds) return val::null();
+  const std::string stl = caliper::to_stl(caliper::triangulate(
+      program.graph, *program.root, values, caliper::default_cell(*bounds)));
+
+  // The view points into WebAssembly memory, which is about to be freed, so copy it.
+  const val view{emscripten::typed_memory_view(
+      stl.size(), reinterpret_cast<const unsigned char*>(stl.data()))};
+  return val::global("Uint8Array").new_(view);
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(caliper) {
   emscripten::function("version", &version);
   emscripten::function("compile", &compile);
+  emscripten::function("exportStl", &export_stl);
 }

@@ -33,6 +33,8 @@ export interface CompileResult {
 export interface Compiler {
   version(): string
   compile(source: string, parameterValues: number[]): CompileResult
+  /** The shape as a binary STL file, or null if there is no shape to export. */
+  exportStl(source: string, parameterValues: number[]): Uint8Array<ArrayBuffer> | null
 }
 
 export default function createCompiler(): Promise<Compiler>
