@@ -9,7 +9,17 @@
 namespace caliper {
 namespace {
 
-double apply_unary(Op op, double a) {
+bool is_commutative(Op op) {
+  return op == Op::Add || op == Op::Multiply || op == Op::Min || op == Op::Max;
+}
+
+void combine(std::size_t& seed, std::uint64_t value) {
+  seed ^= std::hash<std::uint64_t>{}(value) + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);
+}
+
+}  // namespace
+
+double apply(Op op, double a, double b) {
   switch (op) {
     case Op::Negate:
       return -a;
@@ -21,13 +31,6 @@ double apply_unary(Op op, double a) {
       return std::sin(a);
     case Op::Cos:
       return std::cos(a);
-    default:
-      return 0.0;
-  }
-}
-
-double apply_binary(Op op, double a, double b) {
-  switch (op) {
     case Op::Add:
       return a + b;
     case Op::Subtract:
@@ -41,19 +44,9 @@ double apply_binary(Op op, double a, double b) {
     case Op::Max:
       return std::max(a, b);
     default:
-      return 0.0;
+      return 0.0;  // leaves have no operands to combine
   }
 }
-
-bool is_commutative(Op op) {
-  return op == Op::Add || op == Op::Multiply || op == Op::Min || op == Op::Max;
-}
-
-void combine(std::size_t& seed, std::uint64_t value) {
-  seed ^= std::hash<std::uint64_t>{}(value) + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);
-}
-
-}  // namespace
 
 std::size_t Graph::NodeHash::operator()(const Node& node) const {
   std::size_t seed = static_cast<std::size_t>(node.op);
@@ -90,13 +83,13 @@ NodeId Graph::parameter(std::uint32_t index) {
 }
 
 NodeId Graph::unary(Op op, NodeId a) {
-  if (nodes_[a].op == Op::Constant) return constant(apply_unary(op, nodes_[a].value));
+  if (nodes_[a].op == Op::Constant) return constant(apply(op, nodes_[a].value));
   return intern(Node{op, a});
 }
 
 NodeId Graph::binary(Op op, NodeId a, NodeId b) {
   if (nodes_[a].op == Op::Constant && nodes_[b].op == Op::Constant) {
-    return constant(apply_binary(op, nodes_[a].value, nodes_[b].value));
+    return constant(apply(op, nodes_[a].value, nodes_[b].value));
   }
   // Drop operations that cannot change the value: x + 0, x - 0, x * 1 and x / 1.
   const auto is_constant = [this](NodeId id, double value) {
@@ -152,7 +145,7 @@ double evaluate(const Graph& graph, NodeId root, Point point,
       case Op::Sqrt:
       case Op::Sin:
       case Op::Cos:
-        values[id] = apply_unary(node.op, values[node.a]);
+        values[id] = apply(node.op, values[node.a]);
         break;
       case Op::Add:
       case Op::Subtract:
@@ -160,7 +153,7 @@ double evaluate(const Graph& graph, NodeId root, Point point,
       case Op::Divide:
       case Op::Min:
       case Op::Max:
-        values[id] = apply_binary(node.op, values[node.a], values[node.b]);
+        values[id] = apply(node.op, values[node.a], values[node.b]);
         break;
     }
   }

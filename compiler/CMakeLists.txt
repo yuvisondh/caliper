@@ -13,9 +13,11 @@ add_library(caliper_core
   src/diagnostic.cpp
   src/ir.cpp
   src/lexer.cpp
+  src/mesh.cpp
   src/parser.cpp
   src/shapes.cpp
   src/source.cpp
+  src/tape.cpp
   src/token.cpp
   src/types.cpp
   src/version.cpp
@@ -59,6 +61,7 @@ else()
       tests/golden_test.cpp
       tests/ir_test.cpp
       tests/lexer_test.cpp
+      tests/mesh_test.cpp
       tests/parser_test.cpp
       tests/version_test.cpp
       tests/wgsl_test.cpp)

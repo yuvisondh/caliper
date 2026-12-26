@@ -36,6 +36,9 @@ enum class Op : std::uint8_t {
   Max,
 };
 
+// The result of an operation on plain numbers. One-operand operations ignore `b`.
+double apply(Op op, double a, double b = 0.0);
+
 struct Node {
   Op op;
   NodeId a = 0;                 // first operand
